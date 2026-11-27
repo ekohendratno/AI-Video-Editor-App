@@ -1,7 +1,7 @@
 "use client"
 
 import { Player, type PlayerRef } from "@remotion/player"
-import { ScanIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react"
+import { Maximize2Icon, Minimize2Icon, ScanIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react"
 import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { cn } from "cn"
 
@@ -22,7 +22,13 @@ const PAD = { x: 16, top: 16, bottom: 16 }
 const ZOOM_STEPS = [0.1, 0.15, 0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2]
 
 /** The preview: Remotion Player, zoom/fit and the selection outline. Playback lives in the timeline toolbar. */
-export function Canvas() {
+export function Canvas({
+  focusMode,
+  onToggleFocus,
+}: {
+  focusMode: boolean
+  onToggleFocus: () => void
+}) {
   const doc = useEditorStore((state) => state.data.doc)
   const durationInFrames = useEditorStore((state) => state.data.durationInFrames)
   const width = useEditorStore((state) => state.width)
@@ -43,6 +49,15 @@ export function Canvas() {
   const playerRef = usePlayerSync()
   // preview: a file that won't play only warns here instead of breaking the whole preview.
   const inputProps = useMemo<MainProps>(() => ({ doc, preview: true, localSources }), [doc, localSources])
+
+  useEffect(() => {
+    if (!focusMode) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onToggleFocus()
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [focusMode, onToggleFocus])
 
   function step(direction: 1 | -1) {
     const current = scale
@@ -102,14 +117,27 @@ export function Canvas() {
           type="button"
           onClick={() => setZoom("fit")}
           className={cn(
-            "flex h-6 items-center gap-1 rounded-full px-2 text-xs transition-colors hover:bg-muted",
+            "flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             zoom === "fit" ? "text-foreground" : "text-muted-foreground"
           )}
         >
           <ScanIcon className="size-3.5" />
-          Fit
+          Fit to view
         </button>
       </div>
+      <button
+        type="button"
+        onClick={() => {
+          setZoom("fit")
+          onToggleFocus()
+        }}
+        aria-label={focusMode ? "Exit preview focus" : "Focus preview"}
+        title={focusMode ? "Exit preview focus" : "Focus preview"}
+        className="absolute top-2 right-2 z-10 flex h-8 items-center gap-1.5 rounded-full border border-border bg-card/90 px-2.5 text-xs font-medium shadow-md backdrop-blur transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {focusMode ? <Minimize2Icon className="size-3.5" /> : <Maximize2Icon className="size-3.5" />}
+        <span>{focusMode ? "Back to editor" : "Focus preview"}</span>
+      </button>
     </section>
   )
 }

@@ -17,6 +17,7 @@ import { MAX_SECONDS } from "@/lib/project/formats"
 import { projectChannel, publish } from "@/lib/realtime/bus"
 import { findSoundEffect, SOUND_EFFECTS } from "@/lib/sfx"
 import { formatTimestamp } from "@/lib/transcript"
+import { createVoiceover } from "@/lib/agent/voiceover"
 
 /** A sound the agent makes itself: small, since it's sent inside a tool call. */
 const MAX_SOUND_BYTES = 2 * 1024 * 1024
@@ -114,6 +115,48 @@ export function registerSoundTools(server: McpServer) {
       const existing = (await listMedia(project.id)).find((media) => media.kind === "audio" && media.name === name)
       const mediaId = existing?.id ?? (await addSound(userId, project, await readFile(path.join(process.cwd(), "public", "sfx", effect.file)), name))
       return text(`Added ${await placeSound(userId, project, mediaId, place)}.`)
+    })
+  )
+
+  server.registerTool(
+    "generate_voiceover",
+    {
+      title: "Generate AI Voiceover",
+      description:
+        "Generates voiceover narration audio using Microsoft Edge-TTS and places it on the timeline as an audio clip.",
+      inputSchema: z.object({
+        text: z.string().min(1).max(5000).describe("The spoken script / text for the voiceover."),
+        voice: z.string().optional().describe("Voice alias: 'ardi' (ID male), 'gadis' (ID female), 'guy' (US male), 'jenny' (US female). Default: 'ardi'."),
+        at: at.default(0),
+        volume: volume.default(1.0),
+        rate: z.string().optional().describe("Speed rate adjustment, e.g. '+10%', '-15%'. Default: '+0%'"),
+        pitch: z.string().optional().describe("Pitch adjustment, e.g. '+5Hz', '-5Hz'. Default: '+0Hz'"),
+        max_seconds: z.number().min(1).max(120).optional().describe("Maximum duration in seconds. Auto-adjusts speech rate up to +50%."),
+        maxSeconds: z.number().min(1).max(120).optional().describe("Alias for max_seconds."),
+        provider: z.enum(["auto", "gemini", "edge"]).optional().describe("Voiceover engine: 'auto' (Google Studio/Gemini primary with Edge-TTS fallback), 'gemini', or 'edge'. Default: 'auto'."),
+        projectId,
+      }),
+    },
+    handled(async (input: { text: string; voice?: string; at?: number; volume?: number; rate?: string; pitch?: string; max_seconds?: number; maxSeconds?: number; provider?: "auto" | "gemini" | "edge"; projectId?: string }, ctx) => {
+      const userId = agentUserId(ctx)
+      const project = await resolveProject(userId, input.projectId)
+      const res = await createVoiceover({
+        text: input.text,
+        voice: input.voice,
+        rate: input.rate,
+        pitch: input.pitch,
+        maxSeconds: input.max_seconds ?? input.maxSeconds,
+        provider: input.provider ?? "auto",
+        projectId: project.id,
+        userId,
+      })
+
+      const placedText = await placeSound(userId, project, res.mediaId, {
+        at: input.at ?? 0,
+        volume: input.volume ?? 1.0,
+        duration: res.durationSec,
+      })
+      return text(`Generated voiceover (${res.voice}, ${res.durationSec}s, ${res.durationFrames} frames): Added ${placedText}.\n\nTiming:\n${res.timing.map((t) => `- [${t.start.toFixed(2)}–${t.end.toFixed(2)}s] ${t.text}`).join("\n")}`)
     })
   )
 

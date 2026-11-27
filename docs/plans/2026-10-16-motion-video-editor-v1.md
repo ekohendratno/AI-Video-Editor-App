@@ -17,12 +17,12 @@ A browser video editor. The user builds a video on a multi-track timeline; their
 |---|---|
 | Auth | Email + password only (Better Auth). Sessions stored in Neon, **7-day expiry** (`updateAge` 1 day). |
 | Nav | Logo, Projects (works), **Autopilot / Guide = plain text, not clickable**, Claude & keys (works), theme toggle, New project, avatar menu. |
-| Home `/app` | Greeting, "Your projects", stats (`N projects`, `N seconds of video`), "How it works" button (inert), project grid or empty state ("Open the demo" inert), Connect Claude Code card with copy command, side cards (Open the demo – inert, API keys → settings, The guide – inert). |
+| Home `/app` | Greeting, "Your projects", stats (`N projects`, `N seconds of video`), project grid with a per-project delete action (confirmation required), or empty state ("Open the demo" inert), Connect Claude Code card with copy command, side cards (Open the demo – inert, API keys → settings, The guide – inert). Deleting a project removes its app records and local exports; source files already uploaded to ImageKit remain there. |
 | New project modal | Name + Format (16:9 / 9:16 / 1:1) only — **no length picker** (decided 2026-10-17). Projects start at 15 s (`DEFAULT_SECONDS`); the API/MCP still accept `durationSeconds` (≤ 300 s). Format UI copies `frames.png` (segmented control, preview tile, title + resolution line). Create → editor. |
 | Settings `/app/settings` | Account (name, email, Sign out), Connect Claude (command + copy), API keys (create / list / revoke). No plans, sounds, or data export. |
 | Editor | Top bar, left panel, canvas (Remotion Player), timeline. Details in §6. |
 | Claude | MCP server at `/api/mcp`, API-key bearer auth, tools in §8. |
-| Export | Trigger.dev task → Remotion render → MP4 to ImageKit → MP4 + HLS links. |
+| Export | Local Trigger.dev worker → Remotion render → MP4 in `storage/exports/` → app-served MP4 and public share link. ImageKit remains for source media, not new exports. |
 
 ### Out of v1
 Billing/plans, Autopilot, Guide, demo project, Google sign-in, email verification/reset emails, **keyframes** (Motion = static values), repo connection / prompt / song / narrator / references / model pickers, "Edit this" pill, interface sounds, data download/account deletion, teams/sharing, concurrent-edit handling, 4:5 format, activity feed.
@@ -63,7 +63,7 @@ TRIGGER_PROJECT_REF=          # read by trigger.config.ts
 TRIGGER_SECRET_KEY=
 REDIS_URL=                    # PRODUCTION ONLY. Unset locally ⇒ in-memory bus
 ```
-Trigger.dev env (synced): `IMAGEKIT_PRIVATE_KEY` (the render task only uploads; it never touches Neon or calls the app).
+Local exports require the Next.js app and Trigger.dev worker to share `MOTION_EXPORTS_DIR` (defaults to `storage/exports/`). A hosted Trigger.dev worker cannot write to the app's local disk; production needs shared persistent object storage before deploying exports.
 
 ---
 
@@ -224,8 +224,7 @@ Layout follows `editor-screen.png`: a top bar, then the left panel and canvas si
 
 **Top bar:** ‹ Projects · project name (inline rename) · theme toggle · format chip (`16:9`), which opens the Format & length sheet · **Export** button with a dropdown (§9).
 
-**Left panel:** Animate UI Tabs.
-- **No selection:** `Media | Text | Elements | Claude`
+**Left panel:** Animate UI Tabs. With no clip selected, `AI Chat | Media | Text | Elements` is shown, with AI Chat selected by default. AI Chat includes a Claude Code view; selecting a clip swaps the panel to its Style and Motion inspector.
   - **Media.** Drop zone or file picker, filtered to the allowed types and ≤ 500 MB.
     1. Instant local preview via `URL.createObjectURL`. For video, the poster frame and duration are probed with `<video>`.
     2. `GET /api/imagekit/auth`, then `upload()` with `onProgress`, which drives the **progress ring**. Cancel via `AbortController`.
@@ -239,10 +238,7 @@ Layout follows `editor-screen.png`: a top bar, then the left panel and canvas si
     - **2-column grid.** Cards show a still at `u=0.5`; **hover plays the code live on a small canvas**.
     - Click adds at the playhead on the top free track. Drag drops at a position.
     - "Mine" shows a small Claude badge on elements Claude saved.
-  - **Claude.**
-    - The connect command (with a "Create key" shortcut).
-    - A status dot: *Not connected* / *Connected · seen 2m ago* / *Working…*, which pulses when a `claude` event arrived in the last 10 s.
-    - What "this" currently means (open project and selected clip).
+  - **AI Chat.** The default view has quick prompts and chat input; its Claude Code view has the connect command, a status dot, and the current project/selection context.
 - **Clip selected:** `Style | Motion`. The panel header shows the clip name, its type, duplicate and delete.
   - **Style:**
     - **code:** CodeMirror editor (validated as you type, errors inline), params form generated from `paramSchema`, fonts multi-select, opacity, radius, "Save as element".

@@ -3,7 +3,7 @@
  * No server-only imports: the Trigger.dev task bundles this too.
  */
 
-export type ExportStatus = "queued" | "rendering" | "uploading" | "done" | "failed" | "cancelled"
+export type ExportStatus = "queued" | "rendering" | "saving" | "uploading" | "done" | "failed" | "cancelled"
 
 /** An export as the editor sees it. */
 export type VideoExport = {
@@ -12,9 +12,9 @@ export type VideoExport = {
   status: ExportStatus
   /** 0–1 while rendering. */
   progress: number
-  /** The MP4 on ImageKit (when done); downloads when opened. */
+  /** The MP4 download URL (when done). */
   mp4Url: string | null
-  /** HLS stream of it (360p + 720p) for the share page. */
+  /** HLS stream for legacy ImageKit exports; local exports use the MP4 directly. */
   hlsUrl: string | null
   error: string | null
   createdAt: string
@@ -31,11 +31,11 @@ export type SharedExport = {
   width: number
   height: number
   mp4Url: string
-  hlsUrl: string
+  hlsUrl: string | null
   finishedAt: string | null
 }
 
-/** What the share page's player gets while it waits for ImageKit to prepare the HLS streams. */
+/** Legacy ImageKit HLS status response. */
 export type StreamStatus = { status: "ready" } | { status: "processing" } | { status: "unavailable" }
 
 /** What the render task needs. The doc is a snapshot taken when Export was clicked. */
@@ -52,10 +52,10 @@ export type RenderVideoPayload = {
 }
 
 /** The task's run metadata while it works: which step, and render progress (0–1). */
-export type RenderVideoMetadata = { step?: "rendering" | "uploading"; progress?: number }
+export type RenderVideoMetadata = { step?: "rendering" | "saving" | "uploading"; progress?: number }
 
 /** The task's output when it succeeds. */
-export type RenderVideoOutput = { mp4Url: string; imagekitFileId: string }
+export type RenderVideoOutput = { mp4Url: string; imagekitFileId?: string }
 
 export const isFinished = (status: ExportStatus) => status === "done" || status === "failed" || status === "cancelled"
 

@@ -12,6 +12,43 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Before planning or implementing any feature, read [motion v1 — implementation plan](docs/plans/2026-10-16-motion-video-editor-v1.md). It is the source of truth for scope, data model, and delivery decisions. Where `_designs/` screenshots disagree with it, the plan wins.
 
+---
+
+# 🤖 Motion AI Agent & MCP Server Instructions
+
+## 1. Core Principles & Constraints
+1. **Time Units**: All tool times (`at`, `duration`, `from`, `to`, `trimStart`) are in **seconds** (float/number).
+2. **Deterministic Rendering**: In canvas code clips and elements, **NEVER use `Math.random()`**. Use `M.rand(seed)` or sine-based pseudo-random functions so frames render identically across preview and MP4 export.
+3. **No Outside URLs in Clips**: Never pass external HTTP links directly to clip properties. Use `add_media_from_url` to ingest files into ImageKit first, then reference their `mediaId`.
+4. **Mandatory Verification**: Never report a video as finished before calling `render_frames` to visually verify frames, `export_video` to render local MP4, and `probe_export` to verify metadata.
+
+## 2. Key Tools Available
+- **Voiceover**: `generate_voiceover({ text, voice: 'gadis'|'ardi'|'guy'|'jenny', max_seconds })` -> Returns `{ file, durasi_detik, voice, rate, timing[] }`.
+- **Voices**: `list_voices({ filter })` -> Lists available Microsoft Edge-TTS neural voices.
+- **Sync**: `sync_to_voiceover({ timings, leadIn: 1.0, leadOut: 1.5 })` -> Shifts title, fact cards, and SFX clips to match speech sentences; sets project duration = voiceover duration + 1.0s leadIn + 1.5s leadOut.
+- **Motion Elements**: `add_element({ elementId, at, params })` -> Built-in packs: `hook-banner`, `fact-card`, `number-counter`, `progress-bar`, `confetti-burst`, `gradient-mesh`.
+- **Sound Effects**: `list_sound_effects()`, `add_sound_effect({ effectId, at, volume })`.
+- **Clips**: `add_clip`, `update_clip`, `delete_clip`, `split_clip`, `add_captions`.
+- **Render & Export**:
+  - `render_frames({ count: 6, times })` -> Inspect still frames.
+  - `export_video({ projectId })` -> Renders MP4 (H.264 + AAC 30 fps).
+  - `probe_export({ filePath })` -> Inspects MP4 (duration, frame count, resolution, codecs).
+
+## 3. Automated Short Video Generation SOP ("Topic to Video")
+1. **Scriptwriting**: Draft hook (0-3s), 2-3 animated fact cards (3-20s), and call-to-action/outro (last 3s).
+2. **Voiceover**: Run `generate_voiceover` with `max_seconds: 25`. Save returned `timing[]`.
+3. **Build Timeline**:
+   - Track 0 (bottom): `gradient-mesh` element (duration = full video).
+   - Track 1: `hook-banner` (detik 0-3.5).
+   - Track 2: `fact-card` elements for each fact point.
+   - Track 3: `confetti-burst` on outro.
+   - Track top: `progress-bar` (position: top).
+4. **Sync**: Call `sync_to_voiceover` with `timings` from step 2.
+5. **SFX**: Add `whoosh` on hook and transitions, and `pop` on fact cards.
+6. **Verify & Render**: Call `render_frames` to review. If clean, call `export_video` and verify with `probe_export`.
+
+---
+
 <!-- BEGIN:nextjs-agent-feedback -->
 
 ## Report Next.js feedback

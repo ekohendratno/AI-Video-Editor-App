@@ -10,7 +10,7 @@ export async function setEditorState(userId: string, projectId: string, selected
   await db
     .insert(editorState)
     .values({ userId, projectId, selectedClipId })
-    .onConflictDoUpdate({ target: editorState.userId, set: { projectId, selectedClipId, updatedAt: new Date() } })
+    .onDuplicateKeyUpdate({ set: { projectId, selectedClipId, updatedAt: new Date() } })
 }
 
 /** The project open in the user's editor and the selected clip (both may be null). */

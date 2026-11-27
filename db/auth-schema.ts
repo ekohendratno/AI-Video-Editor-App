@@ -1,52 +1,54 @@
-import { relations } from "drizzle-orm";
+import { relations } from "drizzle-orm"
 import {
-  pgTable,
+  boolean,
+  index,
+  int,
+  mysqlTable,
   text,
   timestamp,
-  boolean,
-  integer,
-  index,
-} from "drizzle-orm/pg-core";
+  varchar,
+} from "drizzle-orm/mysql-core"
 
-export const user = pgTable("user", {
-  id: text("id").primaryKey(),
+export const user = mysqlTable("user", {
+  id: varchar("id", { length: 191 }).primaryKey(),
   name: text("name").notNull(),
-  email: text("email").notNull().unique(),
+  email: varchar("email", { length: 191 }).notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()
-    .$onUpdate(() => /* @__PURE__ */ new Date())
+    .onUpdateNow()
     .notNull(),
-});
+})
 
-export const session = pgTable(
+export const session = mysqlTable(
   "session",
   {
-    id: text("id").primaryKey(),
+    id: varchar("id", { length: 191 }).primaryKey(),
     expiresAt: timestamp("expires_at").notNull(),
-    token: text("token").notNull().unique(),
+    token: varchar("token", { length: 191 }).notNull().unique(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
-      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .defaultNow()
+      .onUpdateNow()
       .notNull(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
-    userId: text("user_id")
+    userId: varchar("user_id", { length: 191 })
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
   },
-  (table) => [index("session_userId_idx").on(table.userId)],
-);
+  (table) => [index("session_userId_idx").on(table.userId)]
+)
 
-export const account = pgTable(
+export const account = mysqlTable(
   "account",
   {
-    id: text("id").primaryKey(),
-    accountId: text("account_id").notNull(),
-    providerId: text("provider_id").notNull(),
-    userId: text("user_id")
+    id: varchar("id", { length: 191 }).primaryKey(),
+    accountId: varchar("account_id", { length: 191 }).notNull(),
+    providerId: varchar("provider_id", { length: 191 }).notNull(),
+    userId: varchar("user_id", { length: 191 })
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     accessToken: text("access_token"),
@@ -58,51 +60,52 @@ export const account = pgTable(
     password: text("password"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
-      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .defaultNow()
+      .onUpdateNow()
       .notNull(),
   },
-  (table) => [index("account_userId_idx").on(table.userId)],
-);
+  (table) => [index("account_userId_idx").on(table.userId)]
+)
 
-export const verification = pgTable(
+export const verification = mysqlTable(
   "verification",
   {
-    id: text("id").primaryKey(),
-    identifier: text("identifier").notNull(),
+    id: varchar("id", { length: 191 }).primaryKey(),
+    identifier: varchar("identifier", { length: 191 }).notNull(),
     value: text("value").notNull(),
     expiresAt: timestamp("expires_at").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
-      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .onUpdateNow()
       .notNull(),
   },
-  (table) => [index("verification_identifier_idx").on(table.identifier)],
-);
+  (table) => [index("verification_identifier_idx").on(table.identifier)]
+)
 
-export const apikey = pgTable(
+export const apikey = mysqlTable(
   "apikey",
   {
-    id: text("id").primaryKey(),
-    configId: text("config_id").default("default").notNull(),
+    id: varchar("id", { length: 191 }).primaryKey(),
+    configId: varchar("config_id", { length: 191 }).default("default").notNull(),
     name: text("name"),
     start: text("start"),
-    referenceId: text("reference_id").notNull(),
+    referenceId: varchar("reference_id", { length: 191 }).notNull(),
     prefix: text("prefix"),
-    key: text("key").notNull(),
-    refillInterval: integer("refill_interval"),
-    refillAmount: integer("refill_amount"),
+    key: varchar("key", { length: 191 }).notNull(),
+    refillInterval: int("refill_interval"),
+    refillAmount: int("refill_amount"),
     lastRefillAt: timestamp("last_refill_at"),
     enabled: boolean("enabled").default(true),
     rateLimitEnabled: boolean("rate_limit_enabled").default(true),
-    rateLimitTimeWindow: integer("rate_limit_time_window").default(86400000),
-    rateLimitMax: integer("rate_limit_max").default(10),
-    requestCount: integer("request_count").default(0),
-    remaining: integer("remaining"),
+    rateLimitTimeWindow: int("rate_limit_time_window").default(86400000),
+    rateLimitMax: int("rate_limit_max").default(10),
+    requestCount: int("request_count").default(0),
+    remaining: int("remaining"),
     lastRequest: timestamp("last_request"),
     expiresAt: timestamp("expires_at"),
-    createdAt: timestamp("created_at").notNull(),
-    updatedAt: timestamp("updated_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
     permissions: text("permissions"),
     metadata: text("metadata"),
   },
@@ -110,24 +113,24 @@ export const apikey = pgTable(
     index("apikey_configId_idx").on(table.configId),
     index("apikey_referenceId_idx").on(table.referenceId),
     index("apikey_key_idx").on(table.key),
-  ],
-);
+  ]
+)
 
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
-}));
+}))
 
 export const sessionRelations = relations(session, ({ one }) => ({
   user: one(user, {
     fields: [session.userId],
     references: [user.id],
   }),
-}));
+}))
 
 export const accountRelations = relations(account, ({ one }) => ({
   user: one(user, {
     fields: [account.userId],
     references: [user.id],
   }),
-}));
+}))

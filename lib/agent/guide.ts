@@ -189,7 +189,15 @@ const recipes = () => `# Recipes
 - **Shutter cuts (reels):** a **Shutter Open** element (0.45 s) at 0:00 on the top track, and a **Shutter Cut** (0.36 s) starting 0.18 s before each full-screen cutaway's cut, so it's shut on the cut.
 - **Punch-ins (talking heads):** split the speaker at sentences and change \`scale\` per part (cuts, not moves): the hook starts at 1.22 with \`animateIn: "scale"\`, 7 frames; then alternate 1.0–1.16 every 3–6 s, the tightest on the most important line.
 - **Make a sound with code** when nothing in the library fits: write a short WAV with a small script (Node or Python; 44.1 kHz, mono, 16-bit, under 2 MB and 15 s) and send it with \`upload_sound({ name, data: <base64>, at })\`. Recipes: a click is a 3–8 ms burst of noise or a 2–4 kHz tone with a fast decay; a pop is a sine falling from about 600 to 150 Hz over 60 ms; a whoosh is noise through a band-pass whose centre sweeps 300 → 3000 Hz while its level rises then falls over 0.3–0.8 s; a riser is a sine or saw sweeping up an octave or two over 1–2 s with rising level; a soft hit is a 50–80 Hz sine with a 300 ms decay under a short click; a beat is one WAV with a kick on every beat (at 120 BPM every 0.5 s), placed once. Fade each end over a few ms so it doesn't click, and name it for what it is.
-- **B-roll:** volume 0 under speech; full screen, or a rounded card (radius 32–48) on a Solid Colour backdrop.`
+- **B-roll:** volume 0 under speech; full screen, or a rounded card (radius 32–48) on a Solid Colour backdrop.
+- **Automated Topic Videos (Voiceover + Motion):**
+  1. Write a punchy script (hook + 2-3 facts + outro).
+  2. Call \`generate_voiceover({ text, voice: "gadis" | "ardi", max_seconds: 25 })\`. It returns sentence \`timing[]\`.
+  3. Build scenes: add \`gradient-mesh\` backdrop, \`hook-banner\` at start, \`fact-card\` for each fact, and \`confetti-burst\` at the outro.
+  4. Call \`sync_to_voiceover({ timings })\` to lock clips to speech timestamps and set duration = voice + 1.0s lead-in + 1.5s lead-out.
+  5. Add \`add_sound_effect\` for whoosh and pop hits.
+  6. Call \`render_frames\` to inspect.
+  7. Finish with \`export_video\` and verify with \`probe_export\`.`
 
 /** The guide (or one topic of it) as Markdown. */
 export function guide(topic: string, tools: string[]): string | null {

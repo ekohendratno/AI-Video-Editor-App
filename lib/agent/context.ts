@@ -23,8 +23,7 @@ export const toolError = (value: string): CallToolResult => ({ content: [{ type:
 /**
  * Wraps a tool handler so every failure reaches Claude as a tool error it can act on.
  * AgentErrors carry their own message (a wrong id, an invalid edit…). Anything unexpected (the
- * database, the network) is logged here and reported without internals like SQL or ids.
- * (Invalid arguments are reported by the MCP server itself, also as tool errors.)
+ * database, the network) is logged here with full stack trace and reported with clear detail.
  */
 export function handled<Args>(handler: (args: Args, ctx: ServerContext) => Promise<CallToolResult>) {
   return async (args: Args, ctx: ServerContext): Promise<CallToolResult> => {
@@ -32,9 +31,13 @@ export function handled<Args>(handler: (args: Args, ctx: ServerContext) => Promi
       return await handler(args, ctx)
     } catch (error) {
       if (error instanceof AgentError) return toolError(error.message)
-      console.error("MCP tool failed", error)
+      const rawMsg = error instanceof Error ? error.message : String(error)
+      const stack = error instanceof Error ? error.stack : undefined
+      console.error("MCP tool failed:", rawMsg, "\nStack:", stack)
+      // Bersihkan credential atau info sensitif jika ada
+      const safeMsg = rawMsg.replace(/(?:password|secret|key|token)=[^\s&]+/gi, "***").slice(0, 300)
       return toolError(
-        "Something went wrong on the server while doing that (not a problem with your request). Try once more; if it keeps failing, tell the user, as the app may need attention."
+        `Terjadi kendala pada server saat memproses permintaan: ${safeMsg}. Silakan coba sekali lagi; jika tetap gagal, periksa log server atau laporkan ke pengguna.`
       )
     }
   }

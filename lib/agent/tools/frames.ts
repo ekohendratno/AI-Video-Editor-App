@@ -8,6 +8,7 @@ import { AgentError, agentUserId, handled } from "@/lib/agent/context"
 import { DEFAULT_FRAMES, DETAIL_FRAME_SIZE, docChecks, FRAME_SIZE, frameLabel, MAX_DETAIL_FRAMES, MAX_FRAMES, onScreen, pickFrames } from "@/lib/agent/frames"
 import { resolveClip, resolveProject } from "@/lib/agent/resolve"
 import type { RenderFramesOutput } from "@/lib/export/types"
+import { renderFramesLocally } from "@/lib/render/local-render"
 import type { renderFrames } from "@/trigger/render-frames"
 
 /** How long the tool waits for the frames (the MCP route allows 300 s). */
@@ -76,9 +77,30 @@ export function registerFrameTools(server: McpServer) {
         const count = Math.min(args.count ?? (args.detail ? 1 : DEFAULT_FRAMES), limit)
         const frames = pickFrames({ durationInFrames, fps }, { times: args.times, from, to, count }).slice(0, limit)
 
-        const handle = await tasks.trigger<typeof renderFrames>(
-          "render-frames",
-          {
+        let output: RenderFramesOutput
+        try {
+          const handle = await tasks.trigger<typeof renderFrames>(
+            "render-frames",
+            {
+              userId,
+              projectId: project.id,
+              width: project.width,
+              height: project.height,
+              fps,
+              durationInFrames,
+              doc,
+              frames,
+              size: args.detail ? DETAIL_FRAME_SIZE : FRAME_SIZE,
+            },
+            // One look at a time per user; one that hasn't started within 2 minutes is dropped.
+            { concurrencyKey: userId, tags: [`project_${project.id}`], ttl: "2m" }
+          )
+          const result = await waitForFrames(handle.id)
+          if (!result) throw new Error("Trigger.dev render returned no output")
+          output = result
+        } catch (triggerError: any) {
+          console.warn("[render_frames] Trigger.dev failed, using local renderer:", triggerError?.message ?? triggerError)
+          output = await renderFramesLocally({
             userId,
             projectId: project.id,
             width: project.width,
@@ -88,15 +110,7 @@ export function registerFrameTools(server: McpServer) {
             doc,
             frames,
             size: args.detail ? DETAIL_FRAME_SIZE : FRAME_SIZE,
-          },
-          // One look at a time per user; one that hasn't started within 2 minutes is dropped.
-          { concurrencyKey: userId, tags: [`project_${project.id}`], ttl: "2m" }
-        )
-        const output = await waitForFrames(handle.id)
-        if (!output) {
-          throw new AgentError(
-            "The frames couldn't be rendered this time (the renderer failed or took too long). Try again with fewer frames; if it keeps failing, tell the user."
-          )
+          })
         }
 
         const content: CallToolResult["content"] = [

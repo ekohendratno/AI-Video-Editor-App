@@ -1,0 +1,12 @@
+1
+00:00:00,100 --> 00:00:05,900
+Saat listrik padam, kulkas yang tidak dibuka bisa menjaga makanan tetap aman sekitar 4 jam.
+
+2
+00:00:05,850 --> 00:00:11,337
+Jadi, putuskan dulu mau ambil apa, buka sebentar, lalu tutup rapat.
+
+3
+00:00:11,337 --> 00:00:14,225
+Listrik hemat, makanan awet!
+

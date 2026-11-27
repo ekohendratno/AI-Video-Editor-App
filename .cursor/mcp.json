@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "motion-video-editor": {
+      "command": "node",
+      "args": [
+        "c:/mycursor/AI-Video-Editor-App/scripts/mcp-stdio.mjs"
+      ],
+      "env": {
+        "MOTION_MCP_URL": "http://localhost:3000/api/mcp",
+        "MOTION_MCP_TOKEN": "local"
+      }
+    }
+  }
+}

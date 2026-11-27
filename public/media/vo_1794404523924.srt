@@ -1,0 +1,12 @@
+1
+00:00:00,100 --> 00:00:02,800
+Jangan buka pintu kulkas sembarangan!
+
+2
+00:00:02,750 --> 00:00:04,962
+Ini alasan logisnya.
+
+3
+00:00:04,962 --> 00:00:12,100
+Begitu pintu dibuka, udara dingin yang lebih berat langsung tumpah keluar, dan udara hangat dari ruangan masuk menggantikannya.
+

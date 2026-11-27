@@ -19,7 +19,8 @@ export function exportHlsUrl(mp4Url: string) {
 
 /** The MP4 as uploaded, for playing when HLS isn't available. */
 export function exportPlainUrl(mp4Url: string) {
-  return `${exportFileUrl(mp4Url)}?tr=orig-true`
+  const fileUrl = exportFileUrl(mp4Url)
+  return fileUrl.startsWith("/") ? fileUrl : `${fileUrl}?tr=orig-true`
 }
 
 /** The public page that plays an export. */

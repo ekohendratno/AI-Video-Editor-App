@@ -50,7 +50,7 @@ async function SharedVideo({ params }: Pick<PageProps<"/share/[exportId]">, "par
 
   return (
     <>
-      <SharePlayer exportId={shared.id} mp4Url={shared.mp4Url} width={shared.width} height={shared.height} />
+      <SharePlayer mp4Url={shared.mp4Url} width={shared.width} height={shared.height} />
       <div className="flex w-full max-w-3xl flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 flex-col">
           <h1 className="truncate font-(family-name:--font-display) text-2xl font-extrabold tracking-[-0.02em]">{shared.projectName}</h1>

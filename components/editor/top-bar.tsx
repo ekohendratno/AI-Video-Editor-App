@@ -144,7 +144,6 @@ function FormatMenu() {
   )
 }
 
-/** A small outline in the format's proportions. */
 function RatioIcon({ format }: { format: ProjectFormat }) {
   const { width, height } = FORMATS[format]
   const scale = 20 / Math.max(width, height)

@@ -1,0 +1,8 @@
+1
+00:00:00,100 --> 00:00:03,837
+Suhu yang naik turun juga membuat makanan lebih cepat rusak.
+
+2
+00:00:03,787 --> 00:00:08,175
+Padahal kulkas sebaiknya tetap di 4 derajat Celsius atau lebih dingin.
+

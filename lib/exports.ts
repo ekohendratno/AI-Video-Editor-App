@@ -20,7 +20,7 @@ import type { renderVideo } from "@/trigger/render-video"
 
 /** How many past exports the editor lists. */
 const HISTORY = 10
-const ACTIVE: ExportStatus[] = ["queued", "rendering", "uploading"]
+const ACTIVE: ExportStatus[] = ["queued", "rendering", "saving", "uploading"]
 /** Run statuses that mean it ended without a video (CANCELED is handled on its own: not an error). */
 const FAILED_RUN = new Set(["FAILED", "CRASHED", "SYSTEM_FAILURE", "EXPIRED", "TIMED_OUT"])
 
@@ -39,7 +39,7 @@ async function toVideoExport(row: Row): Promise<VideoExport> {
     status: row.status,
     progress: row.progress,
     mp4Url: row.mp4Url,
-    hlsUrl: row.mp4Url ? exportHlsUrl(row.mp4Url) : null,
+    hlsUrl: row.mp4Url && row.imagekitFileId ? exportHlsUrl(row.mp4Url) : null,
     error: row.error,
     createdAt: row.createdAt.toISOString(),
     finishedAt: row.finishedAt?.toISOString() ?? null,
@@ -62,7 +62,13 @@ async function syncFromRun(row: Row): Promise<Row> {
   let patch: Partial<Row> | null = null
   if (run.status === "COMPLETED" && run.output) {
     const output = run.output as RenderVideoOutput
-    patch = { status: "done", progress: 1, mp4Url: output.mp4Url, imagekitFileId: output.imagekitFileId, finishedAt: new Date() }
+    patch = {
+      status: "done",
+      progress: 1,
+      mp4Url: output.mp4Url,
+      imagekitFileId: output.imagekitFileId ?? null,
+      finishedAt: new Date(),
+    }
   } else if (run.status === "CANCELED") {
     patch = { status: "cancelled", finishedAt: new Date() }
   } else if (FAILED_RUN.has(run.status) || (run.status === "COMPLETED" && !run.output)) {
@@ -71,12 +77,14 @@ async function syncFromRun(row: Row): Promise<Row> {
     patch = { status: "failed", error: friendlyError(run.status, run.error?.message), finishedAt: new Date() }
   } else {
     const { step, progress } = (run.metadata ?? {}) as RenderVideoMetadata
-    const status: ExportStatus = step === "uploading" ? "uploading" : step === "rendering" ? "rendering" : "queued"
+    const status: ExportStatus =
+      step === "uploading" ? "uploading" : step === "saving" ? "saving" : step === "rendering" ? "rendering" : "queued"
     if (status !== row.status || (progress ?? 0) > row.progress) patch = { status, progress: Math.max(row.progress, progress ?? 0) }
   }
   if (!patch) return row
 
-  const [saved] = await db.update(videoExport).set(patch).where(eq(videoExport.id, row.id)).returning()
+  await db.update(videoExport).set(patch).where(eq(videoExport.id, row.id))
+  const [saved] = await db.select().from(videoExport).where(eq(videoExport.id, row.id)).limit(1)
   await publish(projectChannel(row.projectId), { type: "export", export: await toVideoExport(saved) })
   return saved
 }
@@ -86,7 +94,7 @@ function friendlyError(status: string, message = "") {
   if (status === "TIMED_OUT") return "Your video took too long to export. Try again, or make it shorter."
   if (status === "EXPIRED") return "The export couldn't start. Please try again in a moment."
   if (/timeout|timed out/i.test(message)) return "A video, image or font took too long to load. Check your media and try again."
-  if (/imagekit|upload/i.test(message)) return "Your video rendered but couldn't be saved. Please try again."
+  if (/imagekit|upload|storage|ENOSPC|EACCES/i.test(message)) return "Your video rendered but couldn't be saved. Check storage space and permissions, then try again."
   return "Something went wrong while exporting. Please try again."
 }
 
@@ -123,7 +131,9 @@ export async function startExport(userId: string, projectId: string): Promise<St
     if (ACTIVE.includes(now.status)) return { status: "busy", export: await toVideoExport(now) }
   }
 
-  const [row] = await db.insert(videoExport).values({ projectId, userId }).returning()
+  const exportId = crypto.randomUUID()
+  await db.insert(videoExport).values({ id: exportId, projectId, userId })
+  const [row] = await db.select().from(videoExport).where(eq(videoExport.id, exportId)).limit(1)
 
   let saved: Row
   try {
@@ -143,14 +153,15 @@ export async function startExport(userId: string, projectId: string): Promise<St
       // One render at a time per user; the rest wait in the queue. Unstarted after 30 min, it expires.
       { concurrencyKey: userId, tags: [`project_${projectId}`], ttl: "30m" }
     )
-    ;[saved] = await db.update(videoExport).set({ triggerRunId: handle.id }).where(eq(videoExport.id, row.id)).returning()
+    await db.update(videoExport).set({ triggerRunId: handle.id }).where(eq(videoExport.id, row.id))
+    ;[saved] = await db.select().from(videoExport).where(eq(videoExport.id, row.id)).limit(1)
   } catch (error) {
     console.error("Couldn't start the render", error)
-    ;[saved] = await db
+    await db
       .update(videoExport)
       .set({ status: "failed", error: "Couldn't start the render. Try again in a moment.", finishedAt: new Date() })
       .where(eq(videoExport.id, row.id))
-      .returning()
+    ;[saved] = await db.select().from(videoExport).where(eq(videoExport.id, row.id)).limit(1)
   }
 
   const value = await toVideoExport(saved)
@@ -183,11 +194,11 @@ export async function cancelExport(userId: string, projectId: string, exportId: 
       if (!ACTIVE.includes(now.status)) return { status: "finished" }
     }
   }
-  const [saved] = await db
+  await db
     .update(videoExport)
     .set({ status: "cancelled", finishedAt: new Date() })
     .where(and(eq(videoExport.id, row.id), inArray(videoExport.status, ACTIVE)))
-    .returning()
+  const [saved] = await db.select().from(videoExport).where(eq(videoExport.id, row.id)).limit(1)
   if (!saved) return { status: "finished" }
 
   const value = await toVideoExport(saved)
@@ -209,6 +220,7 @@ export async function getSharedExport(exportId: string): Promise<SharedExport | 
       projectName: project.name,
       width: project.width,
       height: project.height,
+      imagekitFileId: videoExport.imagekitFileId,
     })
     .from(videoExport)
     .innerJoin(project, eq(project.id, videoExport.projectId))
@@ -221,7 +233,7 @@ export async function getSharedExport(exportId: string): Promise<SharedExport | 
     width: row.width,
     height: row.height,
     mp4Url: row.mp4Url,
-    hlsUrl: exportHlsUrl(row.mp4Url),
+    hlsUrl: row.imagekitFileId ? exportHlsUrl(row.mp4Url) : null,
     finishedAt: row.finishedAt?.toISOString() ?? null,
   }
 }
@@ -230,7 +242,8 @@ export async function getSharedExport(exportId: string): Promise<SharedExport | 
  * Asks ImageKit for the HLS playlist. The first request starts preparing the streams and answers
  * 202; once they're ready it answers 200. Done on the server so the browser only polls our route.
  */
-export async function checkStream(hlsUrl: string): Promise<StreamStatus> {
+export async function checkStream(hlsUrl: string | null): Promise<StreamStatus> {
+  if (!hlsUrl) return { status: "unavailable" }
   try {
     const response = await fetch(hlsUrl, { cache: "no-store", signal: AbortSignal.timeout(15_000) })
     await response.text() // the playlist is tiny; reading it (not cancelling the body) frees the request

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn } from "cn"
 
 import { Canvas } from "@/components/editor/canvas"
@@ -18,6 +18,10 @@ const TIMELINE_DEFAULT = 280
 const TIMELINE_MIN = 170
 const TOOLBAR_H = 57
 const STORAGE_KEY = "motion.timelineHeight"
+const SIDEBAR_DEFAULT = 360
+const SIDEBAR_MIN = 260
+const SIDEBAR_MAX = 520
+const SIDEBAR_STORAGE_KEY = "motion.sidebarWidth"
 
 /** The full-screen editor. Mount with key={project.id} so switching projects starts fresh. */
 export function Editor({ project }: { project: ProjectWithDoc }) {
@@ -33,37 +37,70 @@ export function Editor({ project }: { project: ProjectWithDoc }) {
   useProjectEvents(project.id)
   useLocalMedia(project.id)
   const timeline = useResizableTimeline()
+  const sidebar = useResizableSidebar()
+  const [previewFocus, setPreviewFocus] = useState(false)
+  const togglePreviewFocus = useCallback(() => setPreviewFocus((focus) => !focus), [])
 
   return (
     <div className="flex h-svh flex-col overflow-hidden bg-background">
       <TopBar />
       <div className="flex min-h-0 flex-1 gap-3 px-3">
-        <LeftPanel />
-        <Canvas />
-      </div>
-
-      <div
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label="Resize timeline"
-        onPointerDown={timeline.startResize}
-        onPointerMove={timeline.resize}
-        onPointerUp={timeline.endResize}
-        onDoubleClick={timeline.reset}
-        className={cn(
-          "group flex h-3 shrink-0 touch-none items-center justify-center",
-          timeline.collapsed ? "pointer-events-none" : "cursor-row-resize"
+        {!previewFocus && (
+          <>
+            <LeftPanel
+              width={sidebar.collapsed ? 48 : sidebar.width}
+              collapsed={sidebar.collapsed}
+              onToggleCollapsed={sidebar.toggleCollapsed}
+            />
+            {!sidebar.collapsed && (
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize sidebar"
+                aria-valuemin={SIDEBAR_MIN}
+                aria-valuemax={SIDEBAR_MAX}
+                aria-valuenow={sidebar.width}
+                tabIndex={0}
+                onPointerDown={sidebar.startResize}
+                onPointerMove={sidebar.resize}
+                onPointerUp={sidebar.endResize}
+                onPointerCancel={sidebar.endResize}
+                onDoubleClick={sidebar.reset}
+                onKeyDown={sidebar.onKeyDown}
+                className="group relative flex w-2 shrink-0 touch-none cursor-col-resize items-center justify-center outline-none after:absolute after:h-12 after:w-1 after:rounded-full after:bg-border after:transition-colors hover:after:bg-muted-foreground/60 focus-visible:after:bg-primary"
+              />
+            )}
+          </>
         )}
-      >
-        <span className="h-1 w-10 rounded-full bg-border transition-colors group-hover:bg-muted-foreground/60" />
+        <Canvas focusMode={previewFocus} onToggleFocus={togglePreviewFocus} />
       </div>
 
-      <section
-        className="mx-3 mb-3 shrink-0 overflow-hidden rounded-[22px] border border-border bg-card"
-        style={{ height: timeline.collapsed ? TOOLBAR_H : timeline.height }}
-      >
-        <Timeline collapsed={timeline.collapsed} onToggleCollapsed={timeline.toggleCollapsed} />
-      </section>
+      {!previewFocus && (
+        <>
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize timeline"
+            onPointerDown={timeline.startResize}
+            onPointerMove={timeline.resize}
+            onPointerUp={timeline.endResize}
+            onDoubleClick={timeline.reset}
+            className={cn(
+              "group flex h-3 shrink-0 touch-none items-center justify-center",
+              timeline.collapsed ? "pointer-events-none" : "cursor-row-resize"
+            )}
+          >
+            <span className="h-1 w-10 rounded-full bg-border transition-colors group-hover:bg-muted-foreground/60" />
+          </div>
+
+          <section
+            className="mx-3 mb-3 shrink-0 overflow-hidden rounded-[22px] border border-border bg-card"
+            style={{ height: timeline.collapsed ? TOOLBAR_H : timeline.height }}
+          >
+            <Timeline collapsed={timeline.collapsed} onToggleCollapsed={timeline.toggleCollapsed} />
+          </section>
+        </>
+      )}
     </div>
   )
 }
@@ -127,7 +164,48 @@ function useResizableTimeline() {
   }
 }
 
+function useResizableSidebar() {
+  const saved = useSyncExternalStore(subscribeToSavedSidebarWidth, readSavedSidebarWidth, () => null)
+  const [dragWidth, setDragWidth] = useState<number | null>(null)
+  const [collapsed, setCollapsed] = useState(false)
+  const drag = useRef<{ startX: number; startWidth: number } | null>(null)
+  const width = dragWidth ?? saved ?? SIDEBAR_DEFAULT
+
+  const clamp = (value: number) => Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, value)))
+
+  return {
+    width,
+    collapsed,
+    toggleCollapsed: () => setCollapsed((value) => !value),
+    startResize: (event: React.PointerEvent<HTMLDivElement>) => {
+      event.currentTarget.setPointerCapture(event.pointerId)
+      drag.current = { startX: event.clientX, startWidth: width }
+    },
+    resize: (event: React.PointerEvent<HTMLDivElement>) => {
+      if (!drag.current) return
+      setDragWidth(clamp(drag.current.startWidth + event.clientX - drag.current.startX))
+    },
+    endResize: () => {
+      if (drag.current && dragWidth !== null) saveSidebarWidth(dragWidth)
+      drag.current = null
+      setDragWidth(null)
+    },
+    onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault()
+        saveSidebarWidth(clamp(width - 24))
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault()
+        saveSidebarWidth(clamp(width + 24))
+      }
+    },
+    reset: () => saveSidebarWidth(SIDEBAR_DEFAULT),
+  }
+}
+
 const HEIGHT_EVENT = "motion:timeline-height"
+const SIDEBAR_WIDTH_EVENT = "motion:sidebar-width"
 
 function readSavedHeight() {
   try {
@@ -148,4 +226,25 @@ function saveHeight(value: number) {
 function subscribeToSavedHeight(onChange: () => void) {
   window.addEventListener(HEIGHT_EVENT, onChange)
   return () => window.removeEventListener(HEIGHT_EVENT, onChange)
+}
+
+function readSavedSidebarWidth() {
+  try {
+    const saved = Number(localStorage.getItem(SIDEBAR_STORAGE_KEY))
+    return saved >= SIDEBAR_MIN && saved <= SIDEBAR_MAX ? saved : null
+  } catch {
+    return null
+  }
+}
+
+function saveSidebarWidth(value: number) {
+  try {
+    localStorage.setItem(SIDEBAR_STORAGE_KEY, String(value))
+  } catch {}
+  window.dispatchEvent(new Event(SIDEBAR_WIDTH_EVENT))
+}
+
+function subscribeToSavedSidebarWidth(onChange: () => void) {
+  window.addEventListener(SIDEBAR_WIDTH_EVENT, onChange)
+  return () => window.removeEventListener(SIDEBAR_WIDTH_EVENT, onChange)
 }

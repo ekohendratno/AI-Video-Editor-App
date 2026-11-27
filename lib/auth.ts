@@ -11,7 +11,7 @@ const DAY = 60 * 60 * 24
 
 export const auth = betterAuth({
   appName: APP_NAME,
-  database: drizzleAdapter(db, { provider: "pg", schema }),
+  database: drizzleAdapter(db, { provider: "mysql", schema }),
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,

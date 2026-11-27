@@ -25,6 +25,7 @@ import type {
   TranscriptResponse,
 } from "@/types/api"
 import type { CreateProjectInput } from "@/types/project"
+import type { ChatConversation, ChatMessage, ChatProvider, ChatRun } from "@/types/chat"
 
 /*
  * Every client-side data function lives here, ready for TanStack Query:
@@ -59,6 +60,8 @@ export const queryKeys = {
   elements: ["elements"] as const,
   claudeStatus: ["claude", "status"] as const,
   apiKeys: ["api-keys"] as const,
+  chatConversations: (projectId: string) => ["projects", projectId, "chat", "conversations"] as const,
+  chatMessages: (projectId: string, conversationId: string) => ["projects", projectId, "chat", conversationId, "messages"] as const,
 }
 
 // ── Projects ────────────────────────────────────────────────────────────
@@ -82,6 +85,79 @@ export async function getProjectDocQueryFn(id: string) {
 export async function createProjectMutationFn(input: CreateProjectInput) {
   const { data } = await api.post<ProjectResponse>("/projects", input)
   return data.project
+}
+
+export async function deleteProjectMutationFn(projectId: string) {
+  const { data } = await api.delete<{ cleanupWarning?: boolean }>(`/projects/${projectId}`)
+  return data
+}
+
+export async function listChatConversationsQueryFn(projectId: string) {
+  const { data } = await api.get<{ conversations: ChatConversation[] }>(`/projects/${projectId}/conversations`)
+  return data.conversations
+}
+
+export async function createChatConversationMutationFn(projectId: string, title?: string) {
+  const { data } = await api.post<{ conversation: ChatConversation }>(`/projects/${projectId}/conversations`, { title })
+  return data.conversation
+}
+
+export async function renameChatConversationMutationFn(projectId: string, conversationId: string, title: string) {
+  const { data } = await api.patch<{ conversation: Pick<ChatConversation, "id" | "title"> }>(
+    `/projects/${projectId}/conversations/${conversationId}`,
+    { title }
+  )
+  return data.conversation
+}
+
+export async function deleteChatConversationMutationFn(projectId: string, conversationId: string) {
+  const { data } = await api.delete<{ cleanupWarning: boolean }>(`/projects/${projectId}/conversations/${conversationId}`)
+  return data
+}
+
+export async function getChatMessagesQueryFn(projectId: string, conversationId: string, before?: number) {
+  const params = before === undefined ? { limit: 30 } : { limit: 30, before }
+  const { data } = await api.get<{
+    messages: ChatMessage[]
+    hasOlder: boolean
+    nextBefore: number | null
+    latestRun: Pick<ChatRun, "id" | "state" | "pendingConfirmationId" | "pendingAction"> | null
+  }>(
+    `/projects/${projectId}/conversations/${conversationId}/messages`,
+    { params }
+  )
+  return data
+}
+
+export async function createChatRunMutationFn(input: {
+  projectId: string
+  conversationId: string
+  message: string
+  requestId: string
+  provider: ChatProvider
+  attachments: Array<{ id: string }>
+}) {
+  const { projectId, conversationId, ...body } = input
+  const { data } = await api.post<{ run: ChatRun; message: ChatMessage }>(
+    `/projects/${projectId}/conversations/${conversationId}/runs`,
+    body
+  )
+  return data
+}
+
+export async function confirmChatRunMutationFn(input: {
+  projectId: string
+  conversationId: string
+  runId: string
+  confirmationId: string
+  approved: boolean
+}) {
+  const { projectId, conversationId, runId, ...body } = input
+  const { data } = await api.post<{ accepted: boolean }>(
+    `/projects/${projectId}/conversations/${conversationId}/runs/${runId}/confirm`,
+    body
+  )
+  return data
 }
 
 /** Saves timeline ops. The editor store calls this for every edit (see stores/editor-store.ts). */

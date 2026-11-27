@@ -1,0 +1,39 @@
+1
+00:00:00,050 --> 00:00:04,158
+Tahukah kamu apa saja bagian penting di dalam komputermu?
+
+2
+00:00:04,158 --> 00:00:06,104
+Pertama, CPU atau prosesor.
+
+3
+00:00:06,104 --> 00:00:10,428
+Ini adalah otak utama yang memproses semua instruksi logika.
+
+4
+00:00:10,428 --> 00:00:11,228
+Kedua, RAM.
+
+5
+00:00:11,228 --> 00:00:16,921
+Tempat penyimpanan data sementara berkecepatan tinggi agar multitasking lancar.
+
+6
+00:00:16,921 --> 00:00:17,786
+Ketiga, SSD.
+
+7
+00:00:17,786 --> 00:00:23,623
+Media penyimpanan permanen tempat sistem operasi dan semua berkas tersimpan aman.
+
+8
+00:00:23,623 --> 00:00:25,857
+Keempat, GPU atau kartu grafis.
+
+9
+00:00:25,857 --> 00:00:29,677
+Khusus mengolah tampilan visual dan rendering gambar.
+
+10
+00:00:29,677 --> 00:00:34,520
+Semua komponen bekerja harmonis membuat komputermu bekerja maksimal!

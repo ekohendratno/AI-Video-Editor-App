@@ -1,15 +1,15 @@
-import { createReadStream } from "node:fs"
 import { rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
 import { logger, metadata, queue, task } from "@trigger.dev/sdk"
 
+import { persistLocalExport } from "@/lib/export/local-storage"
 import type { RenderVideoMetadata, RenderVideoOutput, RenderVideoPayload } from "@/lib/export/types"
 
 /*
  * Export (see the plan, §9): renders the project's doc with the same <Main> composition the
- * editor's Player uses and uploads the MP4 to ImageKit. The editor watches the run live
+ * editor's Player uses and saves the MP4 to the shared local storage directory. The editor watches the run live
  * (Trigger.dev Realtime: status + this run's metadata); when it ends, the app reads the output or
  * the error from the run and saves it. Media plays from the original files (orig-true), so the
  * render uses no video processing units.
@@ -37,9 +37,7 @@ export const renderVideo = task({
   maxDuration: 900,
   retry: { maxAttempts: 1 }, // a render that failed once (broken file, bad code) fails again; Retry starts a new export
   run: async (payload: RenderVideoPayload): Promise<RenderVideoOutput> => {
-    // Imported here, not at the top: they're slow to load and only this task needs them.
     const { renderMedia, selectComposition } = await import("@remotion/renderer")
-    const { default: ImageKit } = await import("@imagekit/nodejs")
 
     const output = path.join(tmpdir(), `${payload.exportId}.mp4`)
     try {
@@ -74,33 +72,12 @@ export const renderVideo = task({
       })
       logger.info("Rendered", { frames: composition.durationInFrames, width: composition.width, height: composition.height })
 
-      setStep({ step: "uploading", progress: 1 })
-      const privateKey = process.env.IMAGEKIT_PRIVATE_KEY
-      if (!privateKey) throw new Error("IMAGEKIT_PRIVATE_KEY isn't set in the Trigger.dev environment.")
-      const imagekit = new ImageKit({ privateKey, timeout: 10 * 60_000 })
-      const uploaded = await imagekit.files.upload({
-        file: createReadStream(output),
-        fileName: `${fileSlug(payload.projectName)}.mp4`,
-        folder: `/motion/${payload.userId}/${payload.projectId}/exports/`,
-        useUniqueFileName: true,
-      })
-      if (!uploaded.url || !uploaded.fileId) throw new Error("ImageKit didn't return the uploaded file's URL.")
-
-      // ik-attachment makes the link download the file instead of playing it in the browser tab.
-      return { mp4Url: `${uploaded.url}?ik-attachment=true`, imagekitFileId: uploaded.fileId }
+      setStep({ step: "saving", progress: 1 })
+      const mp4Url = await persistLocalExport(output, payload.exportId)
+      logger.info("Saved export to local storage", { exportId: payload.exportId })
+      return { mp4Url }
     } finally {
       await rm(output, { force: true })
     }
   },
 })
-
-/** "My Video!" → "my-video" (ImageKit adds a unique suffix). */
-function fileSlug(name: string) {
-  return (
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "video"
-  )
-}

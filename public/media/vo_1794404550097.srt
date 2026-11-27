@@ -1,0 +1,8 @@
+1
+00:00:00,100 --> 00:00:06,537
+Kompresor pun harus bekerja lebih keras dan lebih lama untuk mendinginkannya lagi, jadi listrik lebih banyak terpakai.
+
+2
+00:00:06,487 --> 00:00:12,225
+Udara hangat yang lembap juga membawa uap air, yang lama-lama membeku jadi bunga es di freezer.
+

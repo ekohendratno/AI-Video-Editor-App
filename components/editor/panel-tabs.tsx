@@ -3,7 +3,14 @@
 import { Tabs } from "@base-ui/react/tabs"
 import type { LucideIcon } from "lucide-react"
 
-export type PanelTab<T extends string> = { value: T; label: string; icon: LucideIcon; content: React.ReactNode }
+export type PanelTab<T extends string> = {
+  value: T
+  label: string
+  icon: LucideIcon
+  content: React.ReactNode
+  panelClassName?: string
+  keepMounted?: boolean
+}
 
 /** The left panel's segmented tabs, with a highlight that slides to the active tab. */
 export function PanelTabs<T extends string>({
@@ -31,8 +38,13 @@ export function PanelTabs<T extends string>({
         <Tabs.Indicator className="absolute top-(--active-tab-top) left-(--active-tab-left) h-(--active-tab-height) w-(--active-tab-width) rounded-xl bg-(--pill-secondary) shadow-sm transition-[left,width] duration-200 ease-out" />
       </Tabs.List>
 
-      {tabs.map(({ value: tab, content }) => (
-        <Tabs.Panel key={tab} value={tab} className="min-h-0 flex-1 overflow-y-auto p-4 outline-none">
+      {tabs.map(({ value: tab, content, panelClassName, keepMounted }) => (
+        <Tabs.Panel
+          key={tab}
+          value={tab}
+          keepMounted={keepMounted}
+          className={panelClassName ?? "min-h-0 flex-1 overflow-y-auto p-4 outline-none"}
+        >
           {content}
         </Tabs.Panel>
       ))}

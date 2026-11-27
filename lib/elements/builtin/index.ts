@@ -6,6 +6,7 @@ import { dotGrid, gradientMesh, noiseWaves, solidColour } from "@/lib/elements/b
 import { logoSpin, svgLogoReveal } from "@/lib/elements/builtin/logos"
 import { barLowerThird, pillNameTag } from "@/lib/elements/builtin/lower-thirds"
 import { bigTitle, kineticWords, typewriter } from "@/lib/elements/builtin/titles"
+import { confettiBurst, factCard, hookBanner, numberCounter, progressBar } from "@/lib/elements/builtin/motion-pack"
 import type { ElementDef } from "@/lib/elements/types"
 
 /** The built-in elements (see the plan, §7), in panel order. */
@@ -38,6 +39,11 @@ export const BUILTIN_ELEMENTS: ElementDef[] = [
   checklistCard,
   statCard,
   quoteCard,
+  hookBanner,
+  factCard,
+  numberCounter,
+  progressBar,
+  confettiBurst,
 ]
 
 export function findBuiltinElement(id: string) {

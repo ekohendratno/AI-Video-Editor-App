@@ -42,9 +42,10 @@ export async function createMedia(
   projectId: string,
   mediaData: CreateMediaInput,
 ) {
-  const [row] = await db
+  const id = crypto.randomUUID();
+  await db
     .insert(media)
-    .values({ ...mediaData, userId, projectId })
-    .returning();
+    .values({ id, ...mediaData, userId, projectId });
+  const [row] = await db.select().from(media).where(eq(media.id, id)).limit(1);
   return toMedia(row);
 }

@@ -158,7 +158,6 @@ export const useEditorStore = create<EditorState>((set, get) => {
     version: 0,
     previewBase: null,
     previewOps: null,
-
     init: (project) =>
       set({
         projectId: project.id,

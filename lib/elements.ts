@@ -34,15 +34,17 @@ export async function listElements(userId: string) {
 
 /** Saves an element. The input is already checked by saveElementSchema (including the code). */
 export async function createElement(userId: string, input: z.output<typeof saveElementSchema>, createdBy: "user" | "claude") {
-  const [row] = await db
+  const id = crypto.randomUUID()
+  await db
     .insert(element)
     .values({
+      id,
       ...input,
       category: input.category as ElementDef["category"],
       layout: input.layout as ElementDef["layout"],
       userId,
       createdBy,
     })
-    .returning()
+  const [row] = await db.select().from(element).where(eq(element.id, id)).limit(1)
   return toElement(row)
 }

@@ -33,7 +33,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { cancelExportMutationFn, getExportsQueryFn, getStreamStatusQueryFn, queryKeys, startExportMutationFn } from "@/lib/api"
+import { cancelExportMutationFn, getExportsQueryFn, queryKeys, startExportMutationFn } from "@/lib/api"
 import { isFinished, type ExportStatus, type RenderVideoMetadata, type VideoExport } from "@/lib/export/types"
 import { sharePath } from "@/lib/export/urls"
 import { formatLength } from "@/lib/project/formats"
@@ -182,8 +182,8 @@ export function ExportMenu() {
             </AlertDialogMedia>
             <AlertDialogTitle>Export this video?</AlertDialogTitle>
             <AlertDialogDescription>
-              {summary}, rendered from the timeline as it is now. It takes a few minutes; you can keep editing, and cancel it while it
-              renders.
+              {summary}, rendered from the timeline as it is now and saved to this app&apos;s local storage. It takes a few minutes; you
+              can keep editing, and cancel it while it renders.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -243,7 +243,8 @@ function useLiveExport(projectId: string, saved: VideoExport | undefined) {
 
   if (!saved || !run || run.id !== saved.live?.runId) return { current: saved, ended: false }
   const { step, progress } = (run.metadata ?? {}) as RenderVideoMetadata
-  const status: ExportStatus = step === "uploading" ? "uploading" : step === "rendering" ? "rendering" : "queued"
+  const status: ExportStatus =
+    step === "uploading" ? "uploading" : step === "saving" ? "saving" : step === "rendering" ? "rendering" : "queued"
   return {
     current: {
       ...saved,
@@ -255,8 +256,7 @@ function useLiveExport(projectId: string, saved: VideoExport | undefined) {
 }
 
 /**
- * Copies the export's public page link. Also asks for its stream once, so ImageKit starts preparing
- * HLS now and it's (nearly) ready by the time someone opens the link.
+ * Copies the export's public page link.
  */
 async function copyShareLink(exportId: string) {
   try {
@@ -265,7 +265,6 @@ async function copyShareLink(exportId: string) {
   } catch {
     toast.error("Couldn't copy the link")
   }
-  void getStreamStatusQueryFn(exportId).catch(() => {})
 }
 
 /** The export in progress: its step, a progress bar and Cancel. */
@@ -280,7 +279,7 @@ function RunningExport({ item, cancelling, onCancel }: { item: VideoExport; canc
       <div className="h-1.5 overflow-hidden rounded-full bg-foreground/10">
         <div
           className={cn("h-full rounded-full bg-primary transition-[width] duration-500", !rendering && item.status === "queued" && "w-0")}
-          style={rendering || item.status === "uploading" ? { width: `${Math.round(item.progress * 100)}%` } : undefined}
+          style={rendering || item.status === "saving" || item.status === "uploading" ? { width: `${Math.round(item.progress * 100)}%` } : undefined}
         />
       </div>
       <p className="text-xs text-muted-foreground">
@@ -300,6 +299,7 @@ function RunningExport({ item, cancelling, onCancel }: { item: VideoExport; canc
 
 function stepLabel(item: VideoExport) {
   if (item.status === "queued") return "Starting…"
+  if (item.status === "saving") return "Saving…"
   if (item.status === "uploading") return "Uploading…"
   return `Rendering ${Math.round(item.progress * 100)}%`
 }

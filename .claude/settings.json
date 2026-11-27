@@ -1,0 +1,13 @@
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://localhost:20128/v1",
+    "ANTHROPIC_AUTH_TOKEN": "sk-937e90ef04d7d399-pkeobx-98721703",
+    "ANTHROPIC_API_KEY": "",
+    "ANTHROPIC_MODEL": "ngoding",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "ngoding",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "ngoding",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "ngoding",
+    "ANTHROPIC_SMALL_FAST_MODEL": "ngoding",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "ngoding"
+  }
+}

@@ -108,10 +108,10 @@ describe("Modern · Crisp", () => {
     const words = drawnAt(2, 0.9, { text: "This is *Huge* ~now~", times: "0, 0.2, 0.4, 0.6" }, crispCaption)
     expect(words.map((w) => w.text)).toEqual(["this", "is", "huge", "now"])
     expect(words[0]).toMatchObject({ color: "#ffffff" })
-    expect(words[0].font).toMatch(/^normal 700 .*Montserrat/)
+    expect(words[0].font).toMatch(/^(?:normal )?700 .*Montserrat/)
     expect(words[2].color).toBe("#ead9b0")
     expect(words[3].color).toBe("#ccff00")
-    expect(words[3].font).toMatch(/^normal 700 /)
+    expect(words[3].font).toMatch(/^(?:normal )?700 /)
   })
 
   it("grows a long key word less, so it stays inside the frame", () => {

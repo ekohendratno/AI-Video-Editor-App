@@ -1,10 +1,12 @@
 "use client"
 
 import {
-  BotIcon,
   CopyIcon,
   ImageIcon,
   MoveIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  SparklesIcon,
   ShapesIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
@@ -12,11 +14,11 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 
+import { ChatPanel } from "@/components/editor/chat/chat-panel"
 import { CLIP_META } from "@/components/editor/clip-meta"
 import { MotionPanel } from "@/components/editor/inspector/motion-panel"
 import { StylePanel } from "@/components/editor/inspector/style-panel"
 import { PanelTabs, type PanelTab } from "@/components/editor/panel-tabs"
-import { ClaudePanel } from "@/components/editor/panels/claude-panel"
 import { ElementsPanel } from "@/components/editor/panels/elements-panel"
 import { MediaPanel } from "@/components/editor/panels/media-panel"
 import { TextPanel } from "@/components/editor/panels/text-panel"
@@ -25,14 +27,21 @@ import { duplicateClipOps } from "@/lib/project/edit"
 import type { Clip } from "@/lib/project/schema"
 import { useEditorStore, useSelectedClip } from "@/stores/editor-store"
 
-type MainTab = "media" | "text" | "elements" | "claude"
+type MainTab = "chat" | "media" | "text" | "elements"
 type ClipTab = "style" | "motion"
 
 const MAIN_TABS: PanelTab<MainTab>[] = [
+  {
+    value: "chat",
+    label: "AI Chat",
+    icon: SparklesIcon,
+    content: <ChatPanel />,
+    panelClassName: "flex min-h-0 flex-1 flex-col overflow-hidden outline-none",
+    keepMounted: true,
+  },
   { value: "media", label: "Media", icon: ImageIcon, content: <MediaPanel /> },
   { value: "text", label: "Text", icon: TypeIcon, content: <TextPanel /> },
   { value: "elements", label: "Elements", icon: ShapesIcon, content: <ElementsPanel /> },
-  { value: "claude", label: "Claude", icon: BotIcon, content: <ClaudePanel /> },
 ]
 
 function clipTabs(clip: Clip): PanelTab<ClipTab>[] {
@@ -43,21 +52,59 @@ function clipTabs(clip: Clip): PanelTab<ClipTab>[] {
   ]
 }
 
-/** Media | Text | Elements | Claude, or Style | Motion while a clip is selected. */
-export function LeftPanel() {
+/** AI Chat | Media | Text | Elements, or Style | Motion while a clip is selected. */
+export function LeftPanel({
+  width,
+  collapsed,
+  onToggleCollapsed,
+}: {
+  width: number
+  collapsed: boolean
+  onToggleCollapsed: () => void
+}) {
   const clip = useSelectedClip()
-  const [mainTab, setMainTab] = useState<MainTab>("media")
+  const [mainTab, setMainTab] = useState<MainTab>("chat")
   const [clipTab, setClipTab] = useState<ClipTab>("style")
 
   return (
-    <aside className="flex w-90 shrink-0 flex-col overflow-hidden rounded-[22px] border border-border bg-card">
-      {clip ? (
+    <aside
+      style={{ width }}
+      className="flex min-w-0 shrink-0 flex-col overflow-hidden rounded-[22px] border border-border bg-card transition-[width] duration-200"
+    >
+      {collapsed ? (
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          aria-label="Expand sidebar"
+          title="Expand sidebar"
+          className="m-2 grid size-8 shrink-0 place-items-center self-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <PanelLeftOpenIcon className="size-4" />
+        </button>
+      ) : (
+        <>
+          <div className="flex h-9 shrink-0 items-center justify-between px-4 pt-2">
+            <span className="text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Workspace</span>
+            <button
+              type="button"
+              onClick={onToggleCollapsed}
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              className="grid size-7 place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <PanelLeftCloseIcon className="size-4" />
+            </button>
+          </div>
+      <div className={clip ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
+        <PanelTabs key="main" tabs={MAIN_TABS} value={mainTab} onValueChange={setMainTab} />
+      </div>
+      {clip && (
         <>
           <ClipHeader />
           <PanelTabs key="clip" tabs={clipTabs(clip)} value={clipTab} onValueChange={setClipTab} />
         </>
-      ) : (
-        <PanelTabs key="main" tabs={MAIN_TABS} value={mainTab} onValueChange={setMainTab} />
+      )}
+        </>
       )}
     </aside>
   )

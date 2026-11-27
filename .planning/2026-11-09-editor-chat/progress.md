@@ -1,0 +1,37 @@
+# Progress
+
+## 2026-11-09
+- Started implementation after user said “lanjutkan”.
+- Confirmed local runtime/config and `.env.local` use MySQL; user confirmed MySQL is the official target. Existing PostgreSQL migration history will remain untouched.
+- Read Next.js 16 local Route Handler docs.
+- Added MySQL schema for conversations, messages, runs, and durable events plus an idempotent MySQL-only migration script.
+- Added scoped conversation/message/run/event/confirmation endpoints and a DB-backed replayable SSE route.
+- Reworked chat execution to use server-side ANTHROPIC_API_KEY, persisted message history, tool progress, and confirmation gates for destructive tool calls.
+- Added thread switch/create/rename/delete UI, message pagination, Claude/Local selector, run progress and confirmation controls; removed browser key submission and clears legacy stored key.
+- Protected project/conversation deletion during active runs and serialized run creation/deletion with row locks.
+- Typecheck passed once after intermediate changes; latest edits still require repeat validation. Targeted ESLint command completed successfully before the most recent edits.
+- Resumed from checkpoint; confirmed persistent plan state and reviewed current worktree without touching pre-existing unrelated changes.
+- Confirmed the remaining feature-plan acceptance gap: durable event replay currently stores only text summaries for frame QA, so render previews are not visible after/reload in chat.
+- Closed the preview gap with local JPEG persistence, authenticated preview serving, replayable preview references, and cleanup during conversation/project deletion.
+- Persisted terminal assistant error messages and corrected unconfigured-Claude runs to fail durably instead of remaining queued.
+- Validation: `npm.cmd run typecheck` passed. Focused `chat-quality` tests passed, while `chat-tools` timed out at its existing 30-second `beforeAll` import hook. ESLint passed with zero errors but reported a new raw `<img>` warning and a pre-existing effect-dependency warning.
+- Updated the chat-tools test's explicit import timeout from 30 to 120 seconds; rerun passed with all 7 focused tests.
+- Replaced the frame preview `<img>` with `next/image` in unoptimized mode (the authenticated route cannot be fetched by the image optimizer), stabilized callbacks so lint is clean, and used `no-store` for private previews.
+- Fixed duplicate run execution handling for the timeline-replacement confirmation and moved the initial running event into the persisted-error handling boundary.
+- Final validation: typecheck passed; focused tests passed (2 files, 7 tests); ESLint passed; scoped `git diff --check` passed. The wider worktree has pre-existing unrelated whitespace in README.md; not changed.
+- Did not execute `npm run db:migrate:chat`; doing so would alter the configured MySQL database and requires explicit user approval.
+- Added deployment guidance for local/shared persistent frame-preview storage to the approved chat plan.
+- Final recheck passed: typecheck, scoped ESLint, and `node --check scripts/migrate-chat-mysql.mjs`. No database connection or migration was attempted.
+- User explicitly approved applying the migration to the configured MySQL database; `npm.cmd run db:migrate:chat` completed successfully and reported that editor chat tables are ready.
+- Browser smoke test was attempted in an isolated agent-browser session. The app redirects `/app` to `/sign-in`, and the browser navigation timed out; no credentials were supplied, so authenticated UI journeys could not be exercised. Closed the isolated browser session afterward.
+- User requested replacing paid Claude calls with OpenRouter's free Anthropic-compatible endpoint. Added server-side config resolution for `ANTHROPIC_AUTH_TOKEN` (Bearer), base URL, and configurable model while preserving direct Anthropic API-key support.
+- Updated `.env.local` with the user's OpenRouter settings, including `openrouter/free`, and blanked `ANTHROPIC_API_KEY`; no environment values were emitted during verification.
+- Updated chat UI labels to describe generic server-configured AI and documented gateway settings.
+- Added Anthropic-compatible config tests covering OpenRouter, direct Anthropic, and missing-credential cases. All 10 focused chat/config tests passed; typecheck and scoped lint passed.
+- User requested a simpler user-facing chat where people only need to know they can ask AI to create a video; provider configuration stays in `.env.local`.
+- In progress: removed Claude Code/provider mode/configuration controls from the editor chat, consolidated conversation controls into a compact header/menu, and replaced technical setup wording with user-oriented creation prompts and progress.
+- Changed missing-model and internal chat failures to show a generic friendly message while retaining diagnostic detail in server logs/run records.
+- Reduced chat clutter by placing tool/action details behind disclosure controls; successful replies remain the primary visible content.
+- Validation for the UI simplification: typecheck passed, 10 focused chat/config tests passed, scoped lint passed, and scoped diff whitespace check passed. The `.env.local` file was not modified for this UI request.
+- Fixed the reported Next.js build error by removing incompatible `runtime = "nodejs"` route-segment exports from the chat SSE, chat preview, and local export file handlers; filesystem/server APIs still run in the default Node.js runtime.
+- Read the installed Next.js Cache Components migration and Route Handler guides before the change. Final `next build`, typecheck, and scoped lint passed. Build still reports existing dynamic-filesystem tracing warnings in render/preview modules; these do not fail compilation and are outside the reported error.

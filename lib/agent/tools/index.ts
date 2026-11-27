@@ -4,7 +4,9 @@ import type { McpServer } from "@modelcontextprotocol/server"
 
 import { registerCaptionTools } from "@/lib/agent/tools/captions"
 import { registerClipTools } from "@/lib/agent/tools/clips"
+import { registerAudioSyncTools } from "@/lib/agent/tools/audio-sync"
 import { registerElementTools } from "@/lib/agent/tools/elements"
+import { registerExportTools } from "@/lib/agent/tools/export"
 import { registerFrameTools } from "@/lib/agent/tools/frames"
 import { registerGuideTool } from "@/lib/agent/tools/guide"
 import { registerMediaTools } from "@/lib/agent/tools/media"
@@ -32,9 +34,11 @@ export function registerAgentTools(server: McpServer) {
   registerProjectTools(recording)
   registerMediaTools(recording)
   registerClipTools(recording)
+  registerAudioSyncTools(recording)
   registerCaptionTools(recording)
   registerSectionTools(recording)
   registerElementTools(recording)
   registerFrameTools(recording)
   registerSoundTools(recording)
+  registerExportTools(recording)
 }

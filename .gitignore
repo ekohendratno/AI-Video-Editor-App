@@ -47,5 +47,9 @@ next-env.d.ts
 # remotion export bundle (npm run remotion:bundle)
 .remotion-bundle
 
+# rendered MP4 exports (stored locally in development)
+/storage/exports/
+/storage/chat-previews/
+
 .vercel
 .env*

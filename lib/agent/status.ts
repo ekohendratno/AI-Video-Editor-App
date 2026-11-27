@@ -11,7 +11,7 @@ export async function markClaudeSeen(userId: string, keyId: string) {
   await db
     .insert(claudeStatus)
     .values({ userId, lastSeenAt: now, keyId })
-    .onConflictDoUpdate({ target: claudeStatus.userId, set: { lastSeenAt: now, keyId } })
+    .onDuplicateKeyUpdate({ set: { lastSeenAt: now, keyId } })
 }
 
 /** When Claude Code was last seen for this user and the key it used, or null if never. */

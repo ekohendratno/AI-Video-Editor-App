@@ -1,10 +1,13 @@
 import "server-only"
 
-import { and, desc, eq } from "drizzle-orm"
+import { and, desc, eq, inArray } from "drizzle-orm"
 
 import { db } from "@/db"
 import { project } from "@/db/schema"
+import { chatConversation, chatRun, videoExport } from "@/db/app-schema"
 import { changedCodeError } from "@/lib/code-clips/doc-check"
+import { removeChatRunPreviews } from "@/lib/agent/chat-preview-storage"
+import { removeLocalExport } from "@/lib/export/local-storage"
 import { projectChannel, publish } from "@/lib/realtime/bus"
 import { FORMATS, FPS } from "@/lib/project/formats"
 import { applyOps, OpError, type Op, type ProjectData } from "@/lib/project/ops"
@@ -112,7 +115,7 @@ export async function applyProjectOps(
     const codeError = changedCodeError(row.doc, checked.data)
     if (codeError) return { status: "invalid", message: codeError }
 
-    const saved = await db
+    const result = await db
       .update(project)
       .set({
         name: next.name,
@@ -124,9 +127,8 @@ export async function applyProjectOps(
         version: row.version + 1,
       })
       .where(and(eq(project.id, id), eq(project.userId, userId), eq(project.version, row.version)))
-      .returning({ version: project.version })
-    if (saved.length) {
-      const version = saved[0].version
+    if (result[0].affectedRows > 0) {
+      const version = row.version + 1
       await publish(projectChannel(id), { type: "ops", ops: batch, version, clientId: origin.clientId, source: origin.source })
       return { status: "ok", version, data: { ...next, doc: checked.data }, ops: batch }
     }
@@ -136,9 +138,11 @@ export async function applyProjectOps(
 
 export async function createProject(userId: string, input: Required<CreateProjectInput>) {
   const { width, height } = FORMATS[input.format]
-  const [row] = await db
+  const id = crypto.randomUUID()
+  await db
     .insert(project)
     .values({
+      id,
       userId,
       name: input.name,
       format: input.format,
@@ -148,6 +152,68 @@ export async function createProject(userId: string, input: Required<CreateProjec
       durationInFrames: input.durationSeconds * FPS,
       doc: EMPTY_DOC,
     })
-    .returning(summary)
+  const [row] = await db.select(summary).from(project).where(eq(project.id, id)).limit(1)
   return toProject(row)
+}
+
+/** Deletes an owned project and its local rendered MP4s. Related database rows cascade. */
+export async function deleteProject(userId: string, id: string) {
+  const deletion = await db.transaction(async (tx) => {
+    const [ownedProject] = await tx
+      .select({ id: project.id })
+      .from(project)
+      .where(and(eq(project.id, id), eq(project.userId, userId)))
+      .limit(1)
+      .for("update")
+    if (!ownedProject) return { status: "not-found" as const }
+
+    const [activeRun] = await tx
+      .select({ id: chatRun.id })
+      .from(chatRun)
+      .innerJoin(chatConversation, eq(chatRun.conversationId, chatConversation.id))
+      .where(
+        and(
+          eq(chatConversation.projectId, id),
+          eq(chatConversation.userId, userId),
+          inArray(chatRun.state, ["queued", "running", "awaiting_confirmation"])
+        )
+      )
+      .limit(1)
+    if (activeRun) return { status: "active-chat" as const }
+
+    const exports = await tx
+      .select({ id: videoExport.id })
+      .from(videoExport)
+      .where(and(eq(videoExport.projectId, id), eq(videoExport.userId, userId)))
+    const chatRuns = await tx
+      .select({ id: chatRun.id })
+      .from(chatRun)
+      .innerJoin(chatConversation, eq(chatRun.conversationId, chatConversation.id))
+      .where(and(eq(chatConversation.projectId, id), eq(chatConversation.userId, userId)))
+    await tx.delete(project).where(and(eq(project.id, id), eq(project.userId, userId)))
+    return { status: "deleted" as const, exports, chatRuns }
+  })
+
+  if (deletion.status !== "deleted") return deletion
+
+  const cleanupResults = await Promise.allSettled(deletion.exports.map(({ id: exportId }) => removeLocalExport(exportId)))
+  const previewCleanupResults = await Promise.allSettled(deletion.chatRuns.map(({ id: runId }) => removeChatRunPreviews(runId)))
+  const failedExportCleanup = cleanupResults.filter((item) => item.status === "rejected")
+  const failedPreviewCleanup = previewCleanupResults.filter((item) => item.status === "rejected")
+  if (failedExportCleanup.length) {
+    console.error("Failed to remove local exports for deleted project", {
+      projectId: id,
+      exportIds: deletion.exports.filter((_, index) => cleanupResults[index]?.status === "rejected").map(({ id: exportId }) => exportId),
+      errors: failedExportCleanup.map((item) => item.reason),
+    })
+  }
+  if (failedPreviewCleanup.length) {
+    console.error("Failed to remove local chat previews for deleted project", {
+      projectId: id,
+      runIds: deletion.chatRuns.filter((_, index) => previewCleanupResults[index]?.status === "rejected").map(({ id: runId }) => runId),
+      errors: failedPreviewCleanup.map((item) => item.reason),
+    })
+  }
+
+  return { status: "deleted" as const, cleanupWarning: failedExportCleanup.length > 0 || failedPreviewCleanup.length > 0 }
 }
